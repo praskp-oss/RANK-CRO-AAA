@@ -42,7 +42,7 @@ button{font:600 13px var(--font);background:var(--card);color:var(--ink);border:
 button:hover{border-color:var(--acc)}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .panel h2{margin:0;padding:14px 16px 6px;font-size:17px}
 .lb{position:relative;margin:6px 12px 14px}
-.row{position:absolute;left:0;right:0;height:56px;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;transition:transform .8s cubic-bezier(.2,.9,.2,1),background .3s}
+.row{position:absolute;left:0;right:0;height:70px;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;transition:transform .8s cubic-bezier(.2,.9,.2,1),background .3s}
 .row:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .rk{width:28px;text-align:center;font-weight:800;font-size:16px}
 .av{width:38px;height:38px;border-radius:50%;background-size:cover;background-position:center;border:2px solid var(--acc);flex:none}
@@ -63,6 +63,7 @@ td button.x{padding:5px 8px}
 @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(540deg)}}
 .hint{color:var(--mute);font-size:12px;padding:0 16px 12px}.cl .st{stroke:none}.puff{animation:puff .7s forwards}@keyframes puff{to{opacity:0;transform:translateY(-16px)}}
 select{font:600 13px var(--font);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.vl{font-size:11px;line-height:14px;color:var(--mute);margin-top:1px}.vl div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vl b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -72,7 +73,7 @@ select{font:600 13px var(--font);background:var(--card);color:var(--ink);border:
  <div class="stats">
   <div class="stat"><b id="s1">0</b><small>CRO memanjat</small></div>
   <div class="stat"><b id="s2">0%</b><small>Rata-rata capaian</small></div>
-  <div class="stat"><b id="s3">0</b><small>Dapat uang 💰</small></div>
+  <div class="stat"><b id="s3">0</b><small>Dapat uang 💰</small></div><div class="stat"><b id="s4">0</b><small>Total target</small></div><div class="stat"><b id="s5">0</b><small id="s5l">Total realisasi</small></div>
  </div>
 </header>
 <div class="grid">
@@ -120,14 +121,18 @@ select{font:600 13px var(--font);background:var(--card);color:var(--ink);border:
 /* ====== KONFIGURASI (edit di sini) ======
    sheetUrl : link CSV Google Sheet (File > Bagikan > Publikasikan ke web > CSV)
               Kosongkan = mode demo dengan data contoh.
-   refreshSeconds : interval muat ulang otomatis */
-window.CRO_CONFIG={sheetUrl:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSGa1lka6dhgLhbq9w55Frdx1BzOMbZOwNXXOR_1D1T8OIHnKepq1DzzaYAMEU50jDCdc6c0YXrqJes/pub?gid=1430856693&single=true&output=csv",refreshSeconds:60};
+   refreshSeconds : interval muat ulang otomatis
+   prefix : awalan nominal, mis. "Rp " (kosongkan jika bukan rupiah) */
+window.CRO_CONFIG={sheetUrl:"https://docs.google.com/spreadsheets/d/e/2PACX-1vSGa1lka6dhgLhbq9w55Frdx1BzOMbZOwNXXOR_1D1T8OIHnKepq1DzzaYAMEU50jDCdc6c0YXrqJes/pub?gid=1430856693&single=true&output=csv",refreshSeconds:60,prefix:"Rp "};
 </script>
 <script>
 var COLORS=["#e76f51","#2a9d8f","#e9a820","#6a4c93","#1d7fc4","#d6336c","#52a447","#f08c00","#0b7285","#9c36b5"];
 var CONFIG=window.CRO_CONFIG||{},BAD={},SEEN={},ALL=[],data=[],cur="";
-function sample(){return [["Andi",100,112],["Budi",80,77],["Citra",120,95],["Dewi",90,58],["Eko",60,33],["Fajar",100,41],["Gita",70,22],["Hadi",110,12]].map(function(r){return{date:"",name:r[0],target:r[1],actual:r[2],url:""}})}
+function sample(){return [["Andi",100,112],["Budi",80,77],["Citra",120,95],["Dewi",90,58],["Eko",60,33],["Fajar",100,41],["Gita",70,22],["Hadi",110,12]].map(function(r){return{date:"",name:r[0],target:r[1]*1e6,actual:r[2]*1e6,url:""}})}
 function pct(d){return d.target>0?d.actual/d.target*100:0}
+function fmt(n){return(CONFIG.prefix||"")+Number(n).toLocaleString("id-ID",{maximumFractionDigits:2})}
+var CF=new Intl.NumberFormat("id-ID",{notation:"compact",maximumFractionDigits:1});
+function sh(n){return(CONFIG.prefix||"")+CF.format(n)}
 function col(d){return COLORS[(d.id-1)%COLORS.length]}
 var SK=["#f2c9a0","#e0a97b","#c68642","#8d5524"],HR=["#2b1d14","#5a3825","#111","#a0522d","#d4a017"];
 function photo(d){var u=d.url;if(u&&!BAD[u]){if(!SEEN[u]){SEEN[u]=1;var im=new Image();im.onerror=function(){BAD[u]=1;update()};im.src=u}return u}
@@ -142,16 +147,16 @@ var NS="http://www.w3.org/2000/svg";
  var m="";[.25,.5,.75].forEach(function(f){var y=508-f*338;m+='<line x1="0" x2="800" y1="'+y+'" y2="'+y+'" stroke="#fff" stroke-opacity=".35" stroke-dasharray="6 7"/><text x="8" y="'+(y-5)+'" style="font:700 11px var(--font);fill:#fff;stroke:#0006;stroke-width:3px;paint-order:stroke">'+Math.round(f*100)+'%</text>'});
  document.getElementById("marks").innerHTML=m})();
 
-var cl={},rows={},lb=document.getElementById("lb"),ROW=62,prevDone={};
+var cl={},rows={},lb=document.getElementById("lb"),ROW=76,prevDone={};
 function ranked(){return data.slice().sort(function(a,b){return pct(b)-pct(a)})}
 function ensure(d){
  if(!cl[d.id]){var g=document.createElementNS(NS,"g");g.setAttribute("class","cl");
-  g.innerHTML='<ellipse cx="8" cy="36" rx="15" ry="30" fill="#000" opacity=".2"/><line class="l0"/><line class="l1"/><line class="tr" y1="20" y2="44" x1="0" x2="0"/><line class="a0"/><line class="a1"/><circle class="h0" r="3.6" fill="#f2c9a0"/><circle class="h1" r="3.6" fill="#f2c9a0"/><circle class="ring" r="18" fill="#fff" stroke-width="3"/><image x="-16" y="-16" width="32" height="32" clip-path="url(#hc)"/><text class="bd" y="-24" style="font-size:15px"></text><text class="st" x="18" y="-12" style="font-size:14px"></text><text class="nm" y="76"></text><text class="pp" y="89"></text>';
+  g.innerHTML='<title></title><ellipse cx="8" cy="36" rx="15" ry="30" fill="#000" opacity=".2"/><line class="l0"/><line class="l1"/><line class="tr" y1="20" y2="44" x1="0" x2="0"/><line class="a0"/><line class="a1"/><circle class="h0" r="3.6" fill="#f2c9a0"/><circle class="h1" r="3.6" fill="#f2c9a0"/><circle class="ring" r="18" fill="#fff" stroke-width="3"/><image x="-16" y="-16" width="32" height="32" clip-path="url(#hc)"/><text class="bd" y="-24" style="font-size:15px"></text><text class="st" x="18" y="-12" style="font-size:14px"></text><text class="nm" y="76"></text><text class="pp" y="89"></text>';
   var rp=document.createElementNS(NS,"line");rp.setAttribute("stroke","#f3e3b0");rp.setAttribute("stroke-width","1.6");rp.setAttribute("stroke-dasharray","3 3");
   document.getElementById("ropes").appendChild(rp);document.getElementById("climbers").appendChild(g);
   cl[d.id]={g:g,rope:rp,f:0,tf:0,sl:0,stun:0,x:0,cy:0,s:1,q:function(k){return g.querySelector(k)}}}
  if(!rows[d.id]){var r=document.createElement("div");r.className="row";
-  r.innerHTML='<span class="rk"></span><span class="av"></span><div class="mid"><div class="nm"></div><div class="bar"><i></i></div></div><div class="pc"></div>';
+  r.innerHTML='<span class="rk"></span><span class="av"></span><div class="mid"><div class="nm"></div><div class="vl"></div><div class="bar"><i></i></div></div><div class="pc"></div>';
   lb.appendChild(r);rows[d.id]=r}
 }
 function update(){buildObst();
@@ -163,19 +168,24 @@ function update(){buildObst();
   var p=pct(d),c=cl[d.id],r=rows[d.id],done=p>=100,ph=photo(d);sum+=p;if(done)fin++;c.tf=Math.min(1,p/100);
   c.g.querySelectorAll("line").forEach(function(l){l.setAttribute("stroke",col(d))});
   c.q(".ring").setAttribute("stroke",col(d));c.q("image").setAttribute("href",ph);
-  c.q(".nm").textContent=d.name.split(" ")[0]||"?";c.q(".pp").textContent=Math.round(p)+"%";
+  c.q(".nm").textContent=d.name.split(" ")[0]||"?";c.q(".pp").textContent=Math.round(p)+"%";c.q("title").textContent=(d.name||"CRO")+": realisasi "+fmt(d.actual)+" dari target "+fmt(d.target)+" ("+Math.round(p)+"%)";
   c.q(".bd").textContent=i==0?"👑":(done?"💰":"");
   if(done&&prevDone[d.id]===false)newly=true;prevDone[d.id]=done;
   r.style.transform="translateY("+(i*ROW)+"px)";
   r.querySelector(".rk").textContent=i<3?["🥇","🥈","🥉"][i]:(i+1);
   r.querySelector(".av").style.backgroundImage='url("'+ph+'")';
   r.querySelector(".nm").textContent=d.name||"(tanpa nama)";
+  var gap=d.actual-d.target;
+  r.querySelector(".vl").innerHTML="<div>Realisasi <b>"+fmt(d.actual)+"</b></div><div>Target <b>"+fmt(d.target)+"</b> · <span style=\"color:"+(gap>=0?"#2a9d8f":"var(--acc)")+";font-weight:700\">"+(gap>=0?"lebih ":"kurang ")+sh(Math.abs(gap))+"</span></div>";
   var b=r.querySelector(".bar i");b.style.width=Math.min(100,p)+"%";b.style.background=done?"#2a9d8f":col(d);
   r.querySelector(".pc").innerHTML=Math.round(p)+"%<small>"+(done?"Dapat uang! 💰":p>=75?"Hampir sampai":p>=50?"Separuh jalan":p>=25?"Mulai naik":"Baru start")+"</small>";
  });
  document.getElementById("s1").textContent=data.length;
  document.getElementById("s2").textContent=data.length?Math.round(sum/data.length)+"%":"0%";
  document.getElementById("s3").textContent=fin;
+ var tt=0,ta=0;data.forEach(function(d){tt+=d.target;ta+=d.actual});
+ var s4=document.getElementById("s4"),s5=document.getElementById("s5");s4.textContent=sh(tt);s4.title=fmt(tt);s5.textContent=sh(ta);s5.title=fmt(ta);
+ document.getElementById("s5l").textContent="Total realisasi · "+(tt>0?Math.round(ta/tt*100):0)+"%";
  if(newly)confetti();
 }
 (function(){var sd=11;function r(){sd=(sd*9301+49297)%233280;return sd/233280}
