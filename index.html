@@ -139,7 +139,7 @@ function sh(n){return(CONFIG.prefix||"")+CF.format(n)}
 function col(d){return COLORS[(d.id-1)%COLORS.length]}
 var SK=["#f2c9a0","#e0a97b","#c68642","#8d5524"],HR=["#2b1d14","#5a3825","#111","#a0522d","#d4a017"];
 function photo(d){var u=d.url;if(u&&!BAD[u]){if(!SEEN[u]){SEEN[u]=1;var im=new Image();im.onerror=function(){BAD[u]=1;update()};im.src=u}return u}
- var s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="'+col(d)+'"/><circle cx="50" cy="104" r="40" fill="#fff" opacity=".85"/><circle cx="50" cy="50" r="27" fill="'+SK[d.id%4]+'"/><path d="M22 48 A28 28 0 0 1 78 48 Q66 34 50 36 Q34 34 22 48Z" fill="'+HR[d.id%5]+'"/><circle cx="40" cy="52" r="3" fill="#222"/><circle cx="60" cy="52" r="3" fill="#222"/><path d="M41 63 Q50 71 59 63" stroke="#7a2e2e" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+ var s='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="'+col(d)+'"/><circle cx="50" cy="104" r="40" fill="#fff" opacity=".85"/><circle cx="50" cy="50" r="27" fill="'+SK[d.id%4]+'"/><path d="M22 48 A28 28 0 0 1 78 48 Q66 34 50 36 Q34 34 22 48Z" fill="'+HR[d.id%5]+'"/><circle cx="40" cy="52" r="3" fill="#222"/><circle cx="60" cy="52" r="3" fill="#222"/><path d="M41 63 Q50 71 59 63" stroke="#7a2e2e" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
  return "data:image/svg+xml;utf8,"+encodeURIComponent(s)}
 document.getElementById("date").textContent=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" · capaian harian";
 
@@ -336,10 +336,16 @@ document.getElementById("bConf").onclick=confetti;
 /* ====== DOWNLOAD JPEG (papan animasi + papan peringkat) ====== */
 var FONTSTACK='"Trebuchet MS","Segoe UI",system-ui,sans-serif';
 function loadImg(u){return new Promise(function(res){var im=new Image();im.crossOrigin="anonymous";im.onload=function(){res(im)};im.onerror=function(){res(null)};im.src=u})}
-function cover(ctx,im,x,y,w,h){var iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,k=Math.max(w/iw,h/ih),sw=w/k,sh2=h/k;ctx.drawImage(im,(iw-sw)/2,(ih-sh2)/2,sw,sh2,x,y,w,h)}
+function cover(ctx,im,x,y,w,h){var iw=im.naturalWidth||im.width||100,ih=im.naturalHeight||im.height||100,k=Math.max(w/iw,h/ih),sw=w/k,sh2=h/k;ctx.drawImage(im,(iw-sw)/2,(ih-sh2)/2,sw,sh2,x,y,w,h)}
 function imgData(im){var c=document.createElement("canvas");c.width=c.height=96;cover(c.getContext("2d"),im,0,0,96,96);return c.toDataURL("image/png")}
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function fit(ctx,t,w){if(ctx.measureText(t).width<=w)return t;while(t.length>1&&ctx.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"}
+async function loadPhoto(d){
+ var u=(d.url||"").trim(),c=[],m=u.match(/drive\.google\.com\/.*[?&]id=([\w-]+)/)||u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+ if(m){c.push("https://lh3.googleusercontent.com/d/"+m[1]+"=w200");c.push("https://drive.google.com/thumbnail?id="+m[1]+"&sz=w200")}
+ if(u)c.push(u);
+ for(var i=0;i<c.length;i++){var im=await loadImg(c[i]);if(im){try{imgData(im);return{im:im,real:true}}catch(e){}}}
+ var f=await loadImg(photo({id:d.id,name:d.name,url:""}));return{im:f,real:false}}
 async function capture(){
  var btn=document.getElementById("bShot");btn.disabled=true;setStat("Menyiapkan gambar…");
  try{
@@ -347,7 +353,7 @@ async function capture(){
   var svg=document.getElementById("svg"),cs=getComputedStyle(document.documentElement),V={};
   ["bg","card","ink","mute","line","acc","sky1","sky2","far","r1","r2","gr"].forEach(function(n){V[n]=cs.getPropertyValue("--"+n).trim()});
   var rk=ranked(),av={};
-  await Promise.all(rk.map(async function(d){var im=await loadImg(photo(d));if(!im)im=await loadImg(photo({id:d.id,name:d.name,url:""}));av[d.id]={im:im,data:imgData(im)}}));
+  var miss=0;await Promise.all(rk.map(async function(d){var r=await loadPhoto(d);if(!r.real&&d.url)miss++;av[d.id]={im:r.im,data:imgData(r.im)}}));
   /* papan animasi -> SVG mandiri */
   var cn=svg.cloneNode(true);cn.setAttribute("xmlns",NS);cn.setAttribute("width",800);cn.setAttribute("height",BH);
   cn.style.cssText=Object.keys(V).map(function(k){return"--"+k+":"+V[k]}).join(";")+";--font:"+FONTSTACK.replace(/"/g,"'");
@@ -388,7 +394,7 @@ async function capture(){
   var a=document.createElement("a"),dn=new Date();a.href=URL.createObjectURL(blob);
   a.download="panjat-tebing-cro-"+(curD||curM||dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate()))+".jpg";
   document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
-  setStat("✅ Gambar JPEG diunduh");
+  setStat("✅ Gambar JPEG diunduh"+(miss?" · "+miss+" foto tidak bisa dimuat (pakai avatar)":""));
  }catch(e){setStat("⚠️ Gagal membuat gambar ("+e.message+")")}
  btn.disabled=false}
 document.getElementById("bShot").onclick=capture;
