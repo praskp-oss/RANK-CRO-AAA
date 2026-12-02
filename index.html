@@ -109,6 +109,7 @@ select{font:600 13px var(--font);background:var(--card);color:var(--ink);border:
   <div id="log" class="hint" style="padding:10px 14px 0">🪨 Awas batu jatuh dan es licin. Hindari rintangan!</div><div class="toolbar">
    <button class="pri" id="bSim">▶ Simulasi hari berjalan</button>
    <button id="bConf">💵 Hujan uang</button>
+   <button id="bShot">📸 Download JPEG</button>
    <button id="bReload">↻ Muat ulang</button><select id="msel" hidden aria-label="Pilih bulan"></select><select id="csel" hidden aria-label="Bandingkan dengan"></select><select id="dsel" hidden aria-label="Pilih tanggal"></select><span id="stat" class="hint" style="padding:0"></span>
   </div>
   
@@ -332,6 +333,66 @@ document.getElementById("msel").onchange=function(){curM=this.value;curD="";fill
 document.getElementById("csel").onchange=function(){cmpM=this.value;applyCur()};
 document.getElementById("dsel").onchange=function(){curD=this.value;applyCur()};
 document.getElementById("bConf").onclick=confetti;
+/* ====== DOWNLOAD JPEG (papan animasi + papan peringkat) ====== */
+var FONTSTACK='"Trebuchet MS","Segoe UI",system-ui,sans-serif';
+function loadImg(u){return new Promise(function(res){var im=new Image();im.crossOrigin="anonymous";im.onload=function(){res(im)};im.onerror=function(){res(null)};im.src=u})}
+function cover(ctx,im,x,y,w,h){var iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,k=Math.max(w/iw,h/ih),sw=w/k,sh2=h/k;ctx.drawImage(im,(iw-sw)/2,(ih-sh2)/2,sw,sh2,x,y,w,h)}
+function imgData(im){var c=document.createElement("canvas");c.width=c.height=96;cover(c.getContext("2d"),im,0,0,96,96);return c.toDataURL("image/png")}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+function fit(ctx,t,w){if(ctx.measureText(t).width<=w)return t;while(t.length>1&&ctx.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"}
+async function capture(){
+ var btn=document.getElementById("bShot");btn.disabled=true;setStat("Menyiapkan gambar…");
+ try{
+  layout();
+  var svg=document.getElementById("svg"),cs=getComputedStyle(document.documentElement),V={};
+  ["bg","card","ink","mute","line","acc","sky1","sky2","far","r1","r2","gr"].forEach(function(n){V[n]=cs.getPropertyValue("--"+n).trim()});
+  var rk=ranked(),av={};
+  await Promise.all(rk.map(async function(d){var im=await loadImg(photo(d));if(!im)im=await loadImg(photo({id:d.id,name:d.name,url:""}));av[d.id]={im:im,data:imgData(im)}}));
+  /* papan animasi -> SVG mandiri */
+  var cn=svg.cloneNode(true);cn.setAttribute("xmlns",NS);cn.setAttribute("width",800);cn.setAttribute("height",BH);
+  cn.style.cssText=Object.keys(V).map(function(k){return"--"+k+":"+V[k]}).join(";")+";--font:"+FONTSTACK.replace(/"/g,"'");
+  var st=document.createElementNS(NS,"style");
+  st.textContent=".cl line{stroke-linecap:round;stroke-width:6}.cl .tr{stroke-width:13}.cl text{font:600 11px "+FONTSTACK.replace(/"/g,"'")+";text-anchor:middle;fill:"+V.ink+";stroke:"+V.card+";stroke-width:3px;paint-order:stroke}.cl .pp{font-weight:800;font-size:10px;fill:"+V.acc+"}.cl .bd,.cl .st{stroke:none}.cloud{transform:translateX(300px)}.cloud.c2{transform:translateX(620px)}.glow{opacity:.45}";
+  cn.insertBefore(st,cn.firstChild);
+  var oi=svg.querySelectorAll("image"),ci=cn.querySelectorAll("image");
+  data.forEach(function(d){var c=cl[d.id];if(!c||!av[d.id])return;var k=[].indexOf.call(oi,c.q("image"));if(k>-1)ci[k].setAttribute("href",av[d.id].data)});
+  var bi=await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(cn)));
+  if(!bi)throw new Error("papan animasi gagal dirender");
+  /* komposisi kanvas */
+  var SC=2,PAD=20,HD=64,GAP=16,LW=420,rh=CMPL?86:70,lbH=46+6+rk.length*ROW+14,CH=Math.max(BH,lbH),W=PAD*2+800+GAP+LW,H=PAD*2+HD+CH;
+  var cv=document.createElement("canvas");cv.width=W*SC;cv.height=H*SC;var x=cv.getContext("2d");x.scale(SC,SC);x.textBaseline="alphabetic";
+  x.fillStyle=V.bg;x.fillRect(0,0,W,H);
+  x.textAlign="left";x.font="800 28px "+FONTSTACK;x.fillStyle=V.ink;var t1="🧗 Panjat Tebing ";x.fillText(t1,PAD,PAD+30);x.fillStyle=V.acc;x.fillText("CRO",PAD+x.measureText(t1).width,PAD+30);
+  x.font="14px "+FONTSTACK;x.fillStyle=V.mute;x.fillText(document.getElementById("date").textContent,PAD,PAD+52);
+  var top=PAD+HD;
+  /* kartu papan animasi */
+  x.save();rr(x,PAD,top,800,CH,16);x.fillStyle=V.card;x.fill();x.clip();x.drawImage(bi,PAD,top,800,BH);x.restore();
+  rr(x,PAD+.5,top+.5,799,CH-1,16);x.strokeStyle=V.line;x.lineWidth=1;x.stroke();
+  /* kartu papan peringkat */
+  var lx=PAD+800+GAP;rr(x,lx,top,LW,CH,16);x.fillStyle=V.card;x.fill();x.strokeStyle=V.line;x.stroke();
+  x.font="800 17px "+FONTSTACK;x.fillStyle=V.ink;x.textAlign="left";x.fillText("🏆 Papan Peringkat Harian",lx+16,top+30);
+  rk.forEach(function(d,i){
+   var ry=top+52+i*ROW,cy=ry+rh/2,bx=lx+20,p=pct(d),done=p>=100,row=rows[d.id];
+   x.textAlign="center";x.font="800 16px "+FONTSTACK;x.fillStyle=V.ink;x.fillText(i<3?["🥇","🥈","🥉"][i]:String(i+1),bx+14,cy+6);
+   var ax=bx+28+10+19;x.save();x.beginPath();x.arc(ax,cy,19,0,Math.PI*2);x.clip();cover(x,av[d.id].im,ax-19,cy-19,38,38);x.restore();
+   x.beginPath();x.arc(ax,cy,18,0,Math.PI*2);x.strokeStyle=V.acc;x.lineWidth=2;x.stroke();x.lineWidth=1;
+   var mx=bx+28+10+38+10,right=lx+LW-20,mw=right-64-10-mx,vl=[].map.call(row.querySelector(".vl").children,function(e){return e.textContent}),bh=16+vl.length*14+12,y0=cy-bh/2;
+   x.textAlign="left";x.font="700 14px "+FONTSTACK;x.fillStyle=V.ink;x.fillText(fit(x,d.name||"(tanpa nama)",mw),mx,y0+13);
+   x.font="11px "+FONTSTACK;x.fillStyle=V.mute;vl.forEach(function(t,k){x.fillText(fit(x,t,mw),mx,y0+16+k*14+11)});
+   var by=y0+16+vl.length*14+5;rr(x,mx,by,mw,7,4);x.fillStyle=V.line;x.fill();
+   if(p>0){var fw=Math.max(7,mw*Math.min(1,p/100));rr(x,mx,by,fw,7,4);x.fillStyle=done?"#2a9d8f":col(d);x.fill()}
+   x.textAlign="right";x.font="800 15px "+FONTSTACK;x.fillStyle=V.ink;x.fillText(Math.round(p)+"%",right,cy-2);
+   x.font="11px "+FONTSTACK;x.fillStyle=V.mute;x.fillText(row.querySelector(".pc small").textContent,right,cy+13)});
+  var blob=await new Promise(function(r){cv.toBlob(r,"image/jpeg",.92)});
+  if(!blob)throw new Error("kanvas kosong");
+  var a=document.createElement("a"),dn=new Date();a.href=URL.createObjectURL(blob);
+  a.download="panjat-tebing-cro-"+(curD||curM||dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate()))+".jpg";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+  setStat("✅ Gambar JPEG diunduh");
+ }catch(e){setStat("⚠️ Gagal membuat gambar ("+e.message+")")}
+ btn.disabled=false}
+document.getElementById("bShot").onclick=capture;
+
 var sim=null,bs=document.getElementById("bSim");
 bs.onclick=function(){
  if(sim){clearInterval(sim);sim=null;bs.textContent="▶ Simulasi hari berjalan";return}
